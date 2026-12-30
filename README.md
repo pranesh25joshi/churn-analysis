@@ -42,7 +42,7 @@ backend/
   artifacts/            cache and model artifacts (ignored by git)
 frontend/
   src/                  React + Vite app (Lab and Article)
-  dist/                 built frontend served by FastAPI
+  dist/                 built frontend (served locally unless SERVE_FRONTEND=0)
 ```
 
 ## Run locally
@@ -82,13 +82,13 @@ The repo includes a `render.yaml` blueprint:
 1. Push this repo to GitHub.
 2. In Render: **New → Blueprint**, connect the repository and apply.
 3. Render builds with `pip install -r requirements.txt` in `backend/` and starts `uvicorn main:app --host 0.0.0.0 --port $PORT`.
-4. Open the service URL — the Lab is at `/`, the Article at `/article`, and `/api/health` is the health check.
+4. The blueprint sets `SERVE_FRONTEND=0`, so the Render service is **API-only**: `/api/health` is the health check and `/` returns API info. If the service was created before that variable existed, add `SERVE_FRONTEND=0` manually under **Environment** in Render and redeploy. Host the UI on Vercel (below).
 
 The free instance has 512 MB RAM. The 440k-row original-split runs may need more, so upgrade the instance if the logs show an out-of-memory kill. The filesystem is ephemeral, so the disk cache is rebuilt after each deploy or restart.
 
-## Separate frontend on Vercel
+## Frontend on Vercel
 
-The backend and frontend can also be deployed separately:
+The UI is deployed separately from the Render API:
 
 1. Deploy the backend on Render as above, and note its URL (e.g. `https://churn-lab.onrender.com`).
 2. In Vercel: **Add New → Project**, import this repository, and set **Root Directory** to `frontend` (Framework Preset: Vite; Build Command: `npm run build`; Output Directory: `dist`).
@@ -97,7 +97,7 @@ The backend and frontend can also be deployed separately:
 4. Deploy. `frontend/vercel.json` rewrites `/article` and other client routes to `index.html`.
 5. The backend allows cross-origin requests; `render.yaml` sets `CORS_ORIGINS=*`, or set `CORS_ORIGINS=https://your-app.vercel.app` in Render if you want to restrict it.
 
-When `VITE_API_BASE_URL` is unset, the frontend calls same-origin `/api` (local dev proxy or the single Render service). Vite embeds the variable at build time, so redeploy on Vercel after changing it.
+When `VITE_API_BASE_URL` is unset, the frontend calls same-origin `/api` (local dev proxy, or a single service started with `SERVE_FRONTEND=1`). Vite embeds the variable at build time, so redeploy on Vercel after changing it.
 
 ## Notes
 

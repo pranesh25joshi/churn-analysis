@@ -195,11 +195,19 @@ def predict(req: PredictRequest):
 
 
 # ---------------------------------------------------------------------------
-# Serve the built frontend (when `frontend/dist` exists) from the same server
+# Serve the built frontend (when `frontend/dist` exists) from the same server.
+# Set SERVE_FRONTEND=0 to run this server as an API-only backend (the UI is
+# then hosted separately, e.g. on Vercel).
 # ---------------------------------------------------------------------------
 FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+_SERVE_FRONTEND = os.getenv("SERVE_FRONTEND", "1").strip().lower() not in {
+    "0",
+    "false",
+    "no",
+    "off",
+}
 
-if FRONTEND_DIST.exists():
+if _SERVE_FRONTEND and FRONTEND_DIST.exists():
     _INDEX = FRONTEND_DIST / "index.html"
 
     @app.get("/article", include_in_schema=False)

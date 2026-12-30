@@ -11,3 +11,5 @@ services:
     envVars:
       - key: CORS_ORIGINS
         value: "*"
+      - key: SERVE_FRONTEND
+        value: "0"
