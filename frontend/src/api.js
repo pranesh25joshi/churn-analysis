@@ -1,7 +1,10 @@
 // Thin API client with in-memory caching so repeated views (e.g. switching
 // stages) never re-run an experiment or evaluation that already finished.
 
-const BASE = '/api';
+// Local dev and single-service deploys use same-origin `/api`. A separate
+// frontend deploy (e.g. Vercel) sets VITE_API_BASE_URL to the backend origin.
+const API_ORIGIN = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+const BASE = `${API_ORIGIN}/api`;
 
 async function request(path, options = {}) {
   let res;
@@ -11,7 +14,7 @@ async function request(path, options = {}) {
       ...options,
     });
   } catch (err) {
-    throw new Error('Cannot reach the Churn Lab API. Is the FastAPI backend running on port 8000?');
+    throw new Error('Cannot reach the Churn Lab API. Check that the backend is running and VITE_API_BASE_URL is set correctly.');
   }
   if (!res.ok) {
     let detail = '';

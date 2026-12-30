@@ -86,6 +86,19 @@ The repo includes a `render.yaml` blueprint:
 
 The free instance has 512 MB RAM. The 440k-row original-split runs may need more, so upgrade the instance if the logs show an out-of-memory kill. The filesystem is ephemeral, so the disk cache is rebuilt after each deploy or restart.
 
+## Separate frontend on Vercel
+
+The backend and frontend can also be deployed separately:
+
+1. Deploy the backend on Render as above, and note its URL (e.g. `https://churn-lab.onrender.com`).
+2. In Vercel: **Add New → Project**, import this repository, and set **Root Directory** to `frontend` (Framework Preset: Vite; Build Command: `npm run build`; Output Directory: `dist`).
+3. Add an environment variable for Production (and Preview if wanted):
+   `VITE_API_BASE_URL = https://churn-lab.onrender.com` (no trailing slash, no `/api`).
+4. Deploy. `frontend/vercel.json` rewrites `/article` and other client routes to `index.html`.
+5. The backend allows cross-origin requests; `render.yaml` sets `CORS_ORIGINS=*`, or set `CORS_ORIGINS=https://your-app.vercel.app` in Render if you want to restrict it.
+
+When `VITE_API_BASE_URL` is unset, the frontend calls same-origin `/api` (local dev proxy or the single Render service). Vite embeds the variable at build time, so redeploy on Vercel after changing it.
+
 ## Notes
 
 - `backend/train.py` and `backend/traingpt.py` are kept as delivered and are not used by the app.
