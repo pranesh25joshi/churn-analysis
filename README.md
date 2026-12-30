@@ -75,6 +75,17 @@ The dev server runs on port 5173 and calls the backend at port 8000.
 
 The two files are not drawn from the same population. The project uses the testing file as a clean cohort (80/20 stratified train/holdout), keeps the original train-on-first/score-on-second split as a stress benchmark, and rejects pooling the files. See the reports for the full reasoning.
 
+## Deploy on Render
+
+The repo includes a `render.yaml` blueprint:
+
+1. Push this repo to GitHub.
+2. In Render: **New → Blueprint**, connect the repository and apply.
+3. Render builds with `pip install -r requirements.txt` in `backend/` and starts `uvicorn main:app --host 0.0.0.0 --port $PORT`.
+4. Open the service URL — the Lab is at `/`, the Article at `/article`, and `/api/health` is the health check.
+
+The free instance has 512 MB RAM. The 440k-row original-split runs may need more, so upgrade the instance if the logs show an out-of-memory kill. The filesystem is ephemeral, so the disk cache is rebuilt after each deploy or restart.
+
 ## Notes
 
 - `backend/train.py` and `backend/traingpt.py` are kept as delivered and are not used by the app.
