@@ -24,13 +24,6 @@ The backend exposes:
 | `POST /api/evaluate` | Holdout metrics, threshold sweep, curves, calibration, importance |
 | `POST /api/predict` | Single-customer score, flag, baseline and contributions |
 
-## Reports
-
-- `Churn-Lab-Process-Report.pdf` — full process report.
-- `Churn-Lab-Process-Report-Plain.pdf` — the same analysis rewritten as plain-language field notes.
-
-Both reports are generated from captured API responses, so every figure is derived from live data.
-
 ## Project layout
 
 ```
