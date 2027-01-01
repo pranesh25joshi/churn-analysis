@@ -11,7 +11,7 @@ const CLEAN_BINS_RAW = { strategy: 'clean_cohort', features: [], binNumeric: tru
 const CLEAN_BINS_RATIOS = { strategy: 'clean_cohort', features: RATIOS, binNumeric: true };
 const ORIG_BINS_RATIOS = { strategy: 'original_split', features: RATIOS, binNumeric: true };
 
-/* The at-risk profile is derived from the live training ranges in /api/meta,
+/* The at-risk profile is derived from the precomputed training ranges in /api/meta,
  * exactly like the "At-risk profile" preset in the Lab predictor. */
 export function buildAtRiskPayload(meta) {
   const ranges = meta?.ranges?.clean_cohort || {};
@@ -42,10 +42,11 @@ export function buildAtRiskPayload(meta) {
   };
 }
 
-/* Progressive loader for the field notes. Each result lands in `data` as soon
- * as the live API answers, so chapters render skeletons first and numbers
- * stream in independently. Every request goes through api.js, which memoises
- * by config so switching Lab <-> Article never asks the backend twice. */
+/* Progressive loader for the field notes. Requests run in parallel and each
+ * result lands in `data` as soon as the API answers, so chapters render
+ * skeletons first and numbers stream in independently. Every request goes
+ * through api.js, which memoises by config so switching Lab <-> Article never
+ * asks the backend twice. */
 export function useArticleData(meta) {
   const [data, setData] = useState({});
   const [errors, setErrors] = useState({});
@@ -64,32 +65,25 @@ export function useArticleData(meta) {
       return tracked;
     };
 
-    const load = async () => {
-      // Independent overview pieces first.
-      put('eda', api.eda());
-      put('drift', api.drift());
+    // Independent overview pieces.
+    put('eda', api.eda());
+    put('drift', api.drift());
 
-      // LogReg story: baseline, ratios, bins, then both splits.
-      await put('evalNoBins', api.evaluate(CLEAN_RATIOS, 'logreg'));
-      await put('runRaw', api.runExperiment(CLEAN_RAW, 'logreg'));
-      await put('runRatios', api.runExperiment(CLEAN_RATIOS, 'logreg'));
-      await put('runBinsRaw', api.runExperiment(CLEAN_BINS_RAW, 'logreg'));
-      await put('runBinsRatios', api.runExperiment(CLEAN_BINS_RATIOS, 'logreg'));
-      await put('runOrig', api.runExperiment(ORIG_BINS_RATIOS, 'logreg'));
-      await put('evalOrig', api.evaluate(ORIG_BINS_RATIOS, 'logreg'));
-      await put('evalCleanBins', api.evaluate(CLEAN_BINS_RATIOS, 'logreg'));
+    // LogReg story: baseline, ratios, bins, both splits, and the pinned predictor.
+    put('evalNoBins', api.evaluate(CLEAN_RATIOS, 'logreg'));
+    put('runRaw', api.runExperiment(CLEAN_RAW, 'logreg'));
+    put('runRatios', api.runExperiment(CLEAN_RATIOS, 'logreg'));
+    put('runBinsRaw', api.runExperiment(CLEAN_BINS_RAW, 'logreg'));
+    put('runBinsRatios', api.runExperiment(CLEAN_BINS_RATIOS, 'logreg'));
+    put('runOrig', api.runExperiment(ORIG_BINS_RATIOS, 'logreg'));
+    put('evalOrig', api.evaluate(ORIG_BINS_RATIOS, 'logreg'));
+    put('evalCleanBins', api.evaluate(CLEAN_BINS_RATIOS, 'logreg'));
+    put('predict', api.predict(buildAtRiskPayload(meta)));
 
-      // One customer, walked through the chosen model.
-      await put('predict', api.predict(buildAtRiskPayload(meta)));
-
-      // The other five models for the race chapter.
-      for (const id of OTHER_MODELS) {
-        // eslint-disable-next-line no-await-in-loop
-        await put(`model_${id}`, api.runExperiment(CLEAN_BINS_RATIOS, id));
-      }
-    };
-
-    load();
+    // The other five models for the race chapter.
+    for (const id of OTHER_MODELS) {
+      put(`model_${id}`, api.runExperiment(CLEAN_BINS_RATIOS, id));
+    }
     return () => {
       alive = false;
     };

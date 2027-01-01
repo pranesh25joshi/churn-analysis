@@ -310,6 +310,7 @@
   border-top: 1px solid rgba(192, 201, 190, 0.5);
 }
 .site-footer-data { font-size: 10.2px; line-height: 1.7; letter-spacing: 0.01em; color: #5f6b62; }
+.site-footer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .site-top-btn {
   display: inline-flex;
   align-items: center;
@@ -785,6 +786,7 @@
 
 /* ---------- EDA shape explorer ------------------------------------------ */
 .shape-explorer { display: flex; flex-direction: column; gap: 11px; min-width: 0; margin-top: 2px; }
+.shape-panel { display: flex; flex-direction: column; gap: 11px; min-width: 0; }
 .shape-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; }
 .shape-tab {
   appearance: none;

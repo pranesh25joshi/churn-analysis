@@ -170,8 +170,8 @@ export default function CostTest() {
             </h3>
             <p className="lab-test-lede">
               A missed churner and a wasted offer rarely cost the same. The model is pinned to the clean cohort with
-              the three ratios and no bins so its probabilities keep useful shape; everything else responds live to
-              your cost inputs and the threshold slider.
+              the three ratios and no bins so its probabilities keep useful shape; the stored curve is re-priced
+              instantly as you move the cost inputs and threshold slider.
             </p>
           </div>
           <a className="lab-text-link" href="/article#ch-threshold">
@@ -283,6 +283,7 @@ export default function CostTest() {
                       key={`${p.fn}-${p.fp}`}
                       type="button"
                       className={cx('lab-pill', fnCost === p.fn && fpCost === p.fp && 'is-active')}
+                      aria-pressed={fnCost === p.fn && fpCost === p.fp}
                       onClick={() => setCosts({ fn: p.fn, fp: p.fp })}
                     >
                       {p.fn === p.fp ? 'Symmetric' : `${Math.round(p.fn / p.fp)}×`} · ${p.fn} / ${p.fp}
@@ -322,6 +323,7 @@ export default function CostTest() {
                 step="0.01"
                 value={threshold}
                 aria-label="Decision threshold"
+                aria-valuetext={`Threshold ${threshold.toFixed(2)}`}
                 onChange={(e) => setThreshold(COST_SIG, Number(e.target.value))}
               />
               <div className="lab-range-scale mono">
@@ -340,6 +342,7 @@ export default function CostTest() {
                     key={p.id}
                     type="button"
                     className={cx('lab-preset', Math.abs(p.t - threshold) < 0.006 && 'is-active')}
+                    aria-pressed={Math.abs(p.t - threshold) < 0.006}
                     title={p.hint}
                     onClick={() => setT(p.t, p.label)}
                   >

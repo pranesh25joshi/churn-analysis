@@ -225,14 +225,15 @@ export default function ArticlePage({ location }) {
             long version of what happened: raw features, a drift check I nearly skipped, ratios that barely moved
             the needle, bins that finally did, six models, one split that lied, a threshold that is really a
             business decision, and one customer scored end to end. Some of it failed. None of the numbers are
-            copied — every figure below is re-computed live from the two churn CSVs while you read.
+            hand-copied — every figure below is served from a precomputed run built from the two churn CSVs, and the
+            Lab lets you rerun the choices interactively.
           </p>
           <div className="art-masthead-meta mono">
             <span>
               <BookOpen size={13} aria-hidden="true" /> {CHAPTERS.length} chapters
             </span>
             <span>
-              <FlaskConical size={13} aria-hidden="true" /> every metric live from the CSVs
+              <FlaskConical size={13} aria-hidden="true" /> every metric from the precomputed snapshot
             </span>
             {train && test ? (
               <span>
@@ -241,15 +242,15 @@ export default function ArticlePage({ location }) {
             ) : null}
           </div>
 
-          <div className="art-mast-stats" aria-label="Live numbers from the two CSV files">
-            <MastStat label="Training file" loading={overviewLoading} sub={train ? `${int(train.churn.churned)} churners` : 'reading CSV…'}>
+          <div className="art-mast-stats" aria-label="Snapshot numbers from the two CSV files">
+            <MastStat label="Training file" loading={overviewLoading} sub={train ? `${int(train.churn.churned)} churners` : 'loading snapshot…'}>
               {train ? (
                 <>
                   {int(train.rows)} <small>rows</small>
                 </>
               ) : null}
             </MastStat>
-            <MastStat label="Test file" loading={overviewLoading} sub={test ? `${int(test.churn.churned)} churners` : 'reading CSV…'}>
+            <MastStat label="Test file" loading={overviewLoading} sub={test ? `${int(test.churn.churned)} churners` : 'loading snapshot…'}>
               {test ? (
                 <>
                   {int(test.rows)} <small>rows</small>
@@ -740,8 +741,8 @@ export default function ArticlePage({ location }) {
               <ModelRaceChart models={leaderboardRuns} />
               {leaderboardRuns.length > 0 && leaderboardRuns.length < MODEL_ORDER.length ? (
                 <p className="art-chart-note">
-                  Still waiting on {MODEL_ORDER.length - leaderboardRuns.length} of {MODEL_ORDER.length} live runs
-                  from the backend…
+                  Loading {MODEL_ORDER.length - leaderboardRuns.length} of {MODEL_ORDER.length} stored race runs
+                  from the API…
                 </p>
               ) : null}
             </Figure>
@@ -1061,7 +1062,7 @@ export default function ArticlePage({ location }) {
                   </div>
                   <div className="art-predict-side">
                     <span className="art-predict-side-label mono">
-                      {pred.model?.name} · one row scored live
+                      {pred.model?.name} · one row scored by the saved pipeline
                     </span>
                     <p>
                       {pred.flagged
@@ -1127,7 +1128,7 @@ export default function ArticlePage({ location }) {
                 </p>
               </>
             ) : errors.predict ? (
-              <ArtError label="the live prediction" message={errors.predict} />
+              <ArtError label="the prediction" message={errors.predict} />
             ) : (
               <ArtSkeleton lines={5} />
             )}
@@ -1187,9 +1188,8 @@ export default function ArticlePage({ location }) {
               <div>
                 <h3>Go break my choices.</h3>
                 <p>
-                  Everything in this article is wired to the same live backend as the Lab. Change the setup, move
-                  the costs, switch the model, type in a different customer — the numbers will argue back in real
-                  time.
+                  Everything in this article is wired to the same API as the Lab. Change the setup, move the costs,
+                  switch the model, type in a different customer — the stored results and curves update as you go.
                 </p>
               </div>
               <div className="art-cta-actions">
@@ -1203,8 +1203,8 @@ export default function ArticlePage({ location }) {
             </div>
 
             <p className="art-signoff mono">
-              <CheckCircle2 size={14} aria-hidden="true" /> End of field notes · every number above was computed
-              live from training-master.csv and testing-master.csv.
+              <CheckCircle2 size={14} aria-hidden="true" /> End of field notes · every number above comes from the
+              precomputed run generated from training-master.csv and testing-master.csv.
             </p>
           </Chapter>
         </div>

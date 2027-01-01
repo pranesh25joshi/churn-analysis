@@ -6,9 +6,11 @@ import {
   FlaskConical,
   RotateCcw,
   Swords,
+  Trash2,
   Wand2,
 } from 'lucide-react';
 import { useLab } from '../state.jsx';
+import { toast } from './interactive.jsx';
 import { cx, int, pct } from '../lib/format.js';
 
 /* ---------------------------------------------------------------------------
@@ -81,7 +83,7 @@ function ReadingProgress() {
 }
 
 /* ---------------------------------------------------------------------------
- * Shared sticky header: brand + Lab | Article toggle + live rows chip
+ * Shared sticky header: brand + Lab | Article toggle + row-count chip
  * ------------------------------------------------------------------------- */
 export function SiteHeader({ page }) {
   const { overview } = useLab();
@@ -97,7 +99,7 @@ export function SiteHeader({ page }) {
           </span>
           <span className="site-brand-text">
             <span className="site-brand-name">Churn Lab</span>
-            <span className="site-brand-tag mono">two live churn CSVs</span>
+            <span className="site-brand-tag mono">two churn CSVs</span>
           </span>
         </a>
 
@@ -149,7 +151,7 @@ export function SiteHeader({ page }) {
 }
 
 /* ---------------------------------------------------------------------------
- * Shared footer: live data line + quick links
+ * Shared footer: snapshot data line + quick links
  * ------------------------------------------------------------------------- */
 const FOOT_LINKS = [
   {
@@ -157,7 +159,7 @@ const FOOT_LINKS = [
     links: [
       { href: '/#lab-race', label: '01 · Model race' },
       { href: '/#lab-cost', label: '02 · Threshold & cost' },
-      { href: '/#lab-predict', label: '03 · Live predictor' },
+      { href: '/#lab-predict', label: '03 · Predictor' },
     ],
   },
   {
@@ -172,14 +174,20 @@ const FOOT_LINKS = [
 ];
 
 export function SiteFooter({ page }) {
-  const { overview, meta, state, settings } = useLab();
+  const { overview, meta, state, settings, clearRuns } = useLab();
   const train = overview?.files?.train;
   const test = overview?.files?.test;
   const strategy = meta?.strategies?.find((s) => s.id === settings.strategy);
+  const runCount = Object.keys(state.runs || {}).length;
 
   const onTop = () => {
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+  };
+
+  const onClearRuns = () => {
+    clearRuns();
+    toast('Cleared cached race runs', 'teal');
   };
 
   return (
@@ -194,8 +202,8 @@ export function SiteFooter({ page }) {
               <b>Churn Lab</b>
               <p>
                 {page === 'article'
-                  ? 'Field notes from trying things on two real churn CSVs. Every number is read live from the files.'
-                  : 'Live tests on two real churn CSVs. Every number is computed on the spot by the backend.'}
+                  ? 'Field notes from trying things on two real churn CSVs. Every number is served from the same precomputed snapshot.'
+                  : 'Interactive tests on two real churn CSVs. The API serves results precomputed offline from both files.'}
               </p>
             </div>
           </div>
@@ -219,11 +227,23 @@ export function SiteFooter({ page }) {
             train {train ? int(train.rows) : '…'} rows · test {test ? int(test.rows) : '…'} rows · churn{' '}
             {train && test ? `${pct(train.churn.rate)} / ${pct(test.churn.rate)}` : '…'} · strategy{' '}
             {strategy?.label || 'Clean cohort'}
-            {Object.keys(state.runs || {}).length ? ` · ${Object.keys(state.runs).length} cached runs` : ''}
+            {runCount ? ` · ${runCount} cached runs` : ''}
           </span>
-          <button type="button" className="site-top-btn" onClick={onTop}>
-            <ArrowUp size={13} aria-hidden="true" /> Back to top
-          </button>
+          <div className="site-footer-actions">
+            {runCount ? (
+              <button
+                type="button"
+                className="site-top-btn"
+                onClick={onClearRuns}
+                title="Forget race results stored in this browser and fetch fresh snapshots on the next run"
+              >
+                <Trash2 size={13} aria-hidden="true" /> Clear cached runs
+              </button>
+            ) : null}
+            <button type="button" className="site-top-btn" onClick={onTop}>
+              <ArrowUp size={13} aria-hidden="true" /> Back to top
+            </button>
+          </div>
         </div>
       </div>
     </footer>

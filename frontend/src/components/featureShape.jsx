@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { BarChart3, Info } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -190,9 +190,12 @@ export function FeatureShapeChart({ eda, feature, height = 260 }) {
   );
 }
 
-/* Shared explorer: feature tabs + chart + one-sentence live reading. */
+const ALL_FEATURES = [...NUMERIC_EDA, ...CATEGORICAL_EDA];
+
+/* Shared explorer: feature tabs + chart + one-sentence reading. */
 export function FeatureShapeExplorer({ eda, className, chartHeight = 260, initialFeature = 'Support Calls' }) {
   const [feature, setFeature] = useState(initialFeature);
+  const panelId = useId();
   const numericEntry = eda?.numeric?.find((n) => n.feature === feature);
   const categoricalEntry = eda?.categorical?.find((n) => n.feature === feature);
   const isNumeric = !!numericEntry || (!categoricalEntry && NUMERIC_EDA.includes(feature));
@@ -202,34 +205,44 @@ export function FeatureShapeExplorer({ eda, className, chartHeight = 260, initia
     return [];
   }, [numericEntry, categoricalEntry]);
 
+  const tabId = (f) => `${panelId}-tab-${ALL_FEATURES.indexOf(f)}`;
+
+  const onTabKeyDown = (event) => {
+    const current = ALL_FEATURES.indexOf(feature);
+    let next = current;
+    if (event.key === 'ArrowRight') next = (current + 1) % ALL_FEATURES.length;
+    else if (event.key === 'ArrowLeft') next = (current - 1 + ALL_FEATURES.length) % ALL_FEATURES.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = ALL_FEATURES.length - 1;
+    else return;
+    event.preventDefault();
+    const nextFeature = ALL_FEATURES[next];
+    setFeature(nextFeature);
+    document.getElementById(tabId(nextFeature))?.focus();
+  };
+
+  const renderTab = (f, isCat = false) => (
+    <button
+      key={f}
+      id={tabId(f)}
+      type="button"
+      role="tab"
+      aria-selected={feature === f}
+      aria-controls={panelId}
+      tabIndex={feature === f ? 0 : -1}
+      className={cx('shape-tab', isCat && 'is-cat', feature === f && 'is-active')}
+      onClick={() => setFeature(f)}
+    >
+      {f}
+    </button>
+  );
+
   return (
     <div className={cx('shape-explorer', className)}>
-      <div className="shape-tabs" role="tablist" aria-label="Choose an EDA feature">
-        {NUMERIC_EDA.map((f) => (
-          <button
-            key={f}
-            type="button"
-            role="tab"
-            aria-selected={feature === f}
-            className={cx('shape-tab', feature === f && 'is-active')}
-            onClick={() => setFeature(f)}
-          >
-            {f}
-          </button>
-        ))}
+      <div className="shape-tabs" role="tablist" aria-label="Choose an EDA feature" onKeyDown={onTabKeyDown}>
+        {NUMERIC_EDA.map((f) => renderTab(f))}
         <span className="shape-tabs-sep" aria-hidden="true" />
-        {CATEGORICAL_EDA.map((f) => (
-          <button
-            key={f}
-            type="button"
-            role="tab"
-            aria-selected={feature === f}
-            className={cx('shape-tab is-cat', feature === f && 'is-active')}
-            onClick={() => setFeature(f)}
-          >
-            {f}
-          </button>
-        ))}
+        {CATEGORICAL_EDA.map((f) => renderTab(f, true))}
       </div>
 
       <div className="shape-legend" aria-hidden="true">
@@ -244,18 +257,20 @@ export function FeatureShapeExplorer({ eda, className, chartHeight = 260, initia
         </span>
       </div>
 
-      <FeatureShapeChart eda={eda} feature={feature} height={chartHeight} />
+      <div className="shape-panel" id={panelId} role="tabpanel" aria-labelledby={tabId(feature)}>
+        <FeatureShapeChart eda={eda} feature={feature} height={chartHeight} />
 
-      {eda && data.length ? (
-        <p className="shape-insight">
-          <Info size={13} aria-hidden="true" />
-          <span>{insightFor(feature, isNumeric, data)}</span>
-        </p>
-      ) : (
-        <p className="shape-insight shape-insight-loading">
-          <span className="site-shimmer site-shimmer-line" aria-hidden="true" />
-        </p>
-      )}
+        {eda && data.length ? (
+          <p className="shape-insight">
+            <Info size={13} aria-hidden="true" />
+            <span>{insightFor(feature, isNumeric, data)}</span>
+          </p>
+        ) : (
+          <p className="shape-insight shape-insight-loading">
+            <span className="site-shimmer site-shimmer-line" aria-hidden="true" />
+          </p>
+        )}
+      </div>
     </div>
   );
 }

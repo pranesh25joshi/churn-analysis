@@ -19,9 +19,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-import pandas as pd
-from sklearn.model_selection import train_test_split
+if TYPE_CHECKING:
+    import pandas as pd
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 TRAIN_PATH = DATA_DIR / "customer_churn_dataset-training-master.csv"
@@ -83,6 +84,8 @@ def data_fingerprint() -> str:
 @lru_cache(maxsize=1)
 def load_raw() -> tuple[pd.DataFrame, pd.DataFrame]:
     """Return (train_raw, test_raw) exactly as they appear on disk."""
+    import pandas as pd
+
     train = pd.read_csv(TRAIN_PATH)
     test = pd.read_csv(TEST_PATH)
     return train, test
@@ -92,6 +95,7 @@ def load_raw() -> tuple[pd.DataFrame, pd.DataFrame]:
 def load_clean() -> tuple[pd.DataFrame, pd.DataFrame]:
     """Drop the single fully-empty training row and normalise the target."""
     train_raw, test_raw = load_raw()
+    # `DataFrame` methods are used below; pandas is imported by load_raw.
     train = train_raw.dropna(how="all").reset_index(drop=True).copy()
     test = test_raw.dropna(how="all").reset_index(drop=True).copy()
     train[TARGET] = train[TARGET].astype(int)
@@ -119,6 +123,9 @@ def _xy(frame: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
 
 @lru_cache(maxsize=4)
 def get_split(strategy: str) -> SplitData:
+    import pandas as pd
+    from sklearn.model_selection import train_test_split
+
     if strategy not in STRATEGIES:
         raise ValueError(f"Unknown strategy: {strategy!r}")
     train, test = load_clean()

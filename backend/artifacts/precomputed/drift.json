@@ -1,0 +1,1 @@
+{"adversarial":{"auc":0.7519,"folds":[0.7515,0.7526,0.7515],"n":50000,"model":"HistGradientBoostingClassifier \u00b7 3-fold CV \u00b7 target = which CSV the row came from"},"merged":{"rows":505206,"trainShare":0.8726,"testShare":0.1274,"monthly":{"train":1.0,"test":0.5161,"merged":0.902,"mergedN":109234}}}

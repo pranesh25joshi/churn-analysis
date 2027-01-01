@@ -84,4 +84,8 @@ export const api = {
   predict(payload) {
     return post('/predict', payload);
   },
+
+  clearRunCache() {
+    runCache.clear();
+  },
 };

@@ -42,8 +42,10 @@ export default function RaceTest() {
     setPending((p) => ({ ...p, [id]: true }));
     try {
       await runModel(settings, id);
+      return true;
     } catch (err) {
       toast(`${modelName(id)} failed: ${err.message}`, 'rose');
+      return false;
     } finally {
       setPending((p) => {
         const next = { ...p };
@@ -55,16 +57,23 @@ export default function RaceTest() {
 
   const runAll = async () => {
     setRunningAll(true);
+    let failures = 0;
     for (const m of models) {
       // runModel resolves instantly when this config+model is already cached.
       // eslint-disable-next-line no-await-in-loop
-      await runOne(m.id);
+      const ok = await runOne(m.id);
+      if (!ok) failures += 1;
     }
     setRunningAll(false);
-    toast('Race complete — leaderboard updated from live runs', 'teal');
+    if (failures) {
+      toast(`${models.length - failures} of ${models.length} models loaded — ${failures} failed`, 'rose');
+    } else {
+      toast('Race complete — leaderboard updated', 'teal');
+    }
   };
 
   const doneCount = models.filter((m) => !!currentRuns[m.id]).length;
+  const allDone = models.length > 0 && doneCount === models.length;
 
   return (
     <section id="lab-race" className="lab-test glass-node" aria-labelledby="lab-race-title">
@@ -80,23 +89,28 @@ export default function RaceTest() {
               Change the setup, then race six models on cross-validation.
             </h3>
             <p className="lab-test-lede">
-              Every row is a live 5-fold CV run against the settings you pick below. The winner is the highest
+              Every row loads a stored 5-fold CV result for the settings you pick below. The winner is the highest
               mean ROC-AUC; exact ties go to lower single-row latency, then the smaller artifact on disk.
             </p>
           </div>
           <div className="lab-test-actions">
-            <span className="lab-test-progress mono">
+            <span className="lab-test-progress mono" role="status" aria-live="polite">
               {doneCount} / {models.length} run
             </span>
             <button
               type="button"
               className="lab-btn primary"
               onClick={runAll}
-              disabled={busy}
+              disabled={busy || allDone}
+              title={allDone ? 'All models loaded for this setup — clear cached runs in the footer to re-fetch' : undefined}
             >
               {runningAll ? (
                 <>
                   <span className="lab-spinner" aria-hidden="true" /> Racing…
+                </>
+              ) : allDone ? (
+                <>
+                  <Check size={14} aria-hidden="true" /> All {models.length} run
                 </>
               ) : (
                 <>
@@ -201,7 +215,7 @@ export default function RaceTest() {
         )}
       </div>
 
-      <div className="lab-table-wrap">
+      <div className="lab-table-wrap" role="region" aria-label="Model race leaderboard" tabIndex={0}>
         <table className="lab-table lab-race-table">
           <thead>
             <tr>
@@ -282,7 +296,7 @@ export default function RaceTest() {
                   </td>
                   <td className="num">
                     {run ? (
-                      <span className="lab-run-done" title="Stored from a live run; press Run all to refresh view">
+                      <span className="lab-run-done" title="Stored in this browser for this setup">
                         <Check size={13} aria-hidden="true" /> done
                       </span>
                     ) : (
@@ -313,8 +327,9 @@ export default function RaceTest() {
 
       <p className="lab-footnote">
         Bar scale runs from 0.80 to 1.00 AUC so differences stay visible. Runs are cached per setup in this browser
-        ({Object.keys(state.runs || {}).length} total stored); changing a pill switches to that setup’s own runs. A
-        different training strategy changes the dataset itself — expect the whole table to move.
+        ({Object.keys(state.runs || {}).length} total stored; <b>Clear cached runs</b> in the footer re-fetches them);
+        changing a pill switches to that setup’s own runs. A different training strategy changes the dataset itself —
+        expect the whole table to move.
       </p>
     </section>
   );

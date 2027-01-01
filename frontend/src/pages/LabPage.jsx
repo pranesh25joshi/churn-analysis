@@ -140,7 +140,7 @@ export default function LabPage() {
         <div className="lab-hero-copy">
           <div className="lab-hero-badges">
             <span className="lab-hero-chip">
-              <Sparkles size={12} aria-hidden="true" /> Live tests on two real churn CSVs
+              <Sparkles size={12} aria-hidden="true" /> Interactive tests on two real churn CSVs
             </span>
             <span className="lab-hero-seed mono">not a textbook · a working notebook</span>
           </div>
@@ -149,9 +149,9 @@ export default function LabPage() {
           </h1>
           <p className="lab-hero-lede">
             I am not writing this as an ML expert. I am someone trying things until the data stops arguing back.
-            These are three live tests on the two churn files: race six models, price the threshold, and score one
-            customer. Every number is computed by the backend when you press Run. What I tried first — and what
-            failed — is in the field notes.
+            These are three interactive tests on the two churn files: race six models, price the threshold, and
+            score one customer. The API serves stored results generated offline from both CSVs; your choices pick
+            which run to load. What I tried first — and what failed — is in the field notes.
           </p>
           <div className="lab-hero-cta">
             <a className="lab-btn primary big" href="#lab-race">
@@ -163,10 +163,10 @@ export default function LabPage() {
           </div>
         </div>
 
-        <aside className="lab-hero-strip glass-node" aria-label="Live snapshot of the two CSV files">
+        <aside className="lab-hero-strip glass-node" aria-label="Snapshot of the two CSV files">
           {overviewError && !overview ? (
             <div className="lab-hero-strip-error" role="status">
-              <span>Live snapshot unavailable: {overviewError}</span>
+              <span>Snapshot unavailable: {overviewError}</span>
               <button type="button" className="lab-btn small" onClick={loadOverview}>
                 <RotateCcw size={12} aria-hidden="true" /> Retry
               </button>
@@ -179,7 +179,7 @@ export default function LabPage() {
                 sub={
                   train
                     ? `${int(train.churn.churned)} churners · ${int(train.missingTotal)} blank cells`
-                    : 'Reading training-master.csv…'
+                    : 'Loading the training snapshot…'
                 }
               >
                 {train ? (
@@ -194,7 +194,7 @@ export default function LabPage() {
                 sub={
                   test
                     ? `${int(test.churn.churned)} churners · ${int(test.churn.stayed)} stayed`
-                    : 'Reading testing-master.csv…'
+                    : 'Loading the test snapshot…'
                 }
               >
                 {test ? (
@@ -405,15 +405,16 @@ export default function LabPage() {
       <section className="lab-tests" aria-labelledby="lab-tests-title">
         <div className="lab-section-head">
           <span className="lab-kicker mono">Now test it yourself</span>
-          <h2 id="lab-tests-title">Three live tests.</h2>
+          <h2 id="lab-tests-title">Three tests to try.</h2>
           <p>
-            Nothing below is a screenshot. The backend reads both CSVs, fits or scores the model on request, and
-            returns the numbers you see — including the ones that make my earlier choices look silly.
+            Nothing below is a screenshot. The API serves the numbers you see from a precomputed bundle built
+            offline from both CSVs; your inputs choose the configuration, threshold, or customer row — including
+            the results that make my earlier choices look silly.
           </p>
           <div className="lab-jump-row" aria-label="Jump to a test">
             <a href="#lab-race" className="lab-jump-chip mono">01 · Model race</a>
             <a href="#lab-cost" className="lab-jump-chip mono">02 · Threshold &amp; cost</a>
-            <a href="#lab-predict" className="lab-jump-chip mono">03 · Live predictor</a>
+            <a href="#lab-predict" className="lab-jump-chip mono">03 · Predictor</a>
           </div>
         </div>
 

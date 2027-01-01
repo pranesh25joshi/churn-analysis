@@ -12,7 +12,7 @@ validation fold.
 """
 from __future__ import annotations
 
-import json
+import os
 import threading
 import time
 import warnings
@@ -22,7 +22,6 @@ from typing import Any
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.base import BaseEstimator, TransformerMixin, clone
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.inspection import permutation_importance
@@ -47,23 +46,29 @@ from sklearn.tree import DecisionTreeClassifier
 from xgboost import XGBClassifier
 
 from . import cache
+from .config import (
+    MODEL_IDS,
+    MODEL_META,
+    RATIO_IDS,
+    config_key,
+    normalize_config,
+)
 from .data import (
     BIN_SOURCE_FEATURES,
-    ENGINEERED_FEATURES,
     RAW_CATEGORICAL,
     RAW_FEATURES,
     RAW_NUMERIC,
     RANDOM_STATE,
-    STRATEGIES,
     data_fingerprint,
     get_split,
     reference_customer,
 )
-from .meta import ARENA_MODELS
+from .inference import FeatureEngineer
 
-MODEL_META = {m["id"]: m for m in ARENA_MODELS}
-MODEL_IDS = [m["id"] for m in ARENA_MODELS]
-RATIO_IDS = list(ENGINEERED_FEATURES.keys())
+# Training-only helper (the API never fits models). Defaults to one thread for
+# low-memory hosts; ``precompute.py`` can opt into multiple threads offline.
+TRAIN_N_JOBS = int(os.getenv("CHURN_TRAIN_N_JOBS", "1"))
+
 SCORING = {
     "roc_auc": "roc_auc",
     "f1": "f1",
@@ -74,30 +79,8 @@ SCORING = {
 
 
 # ---------------------------------------------------------------------------
-# Feature engineering Transformer
+# Feature engineering Transformer (defined in inference.py for light serving)
 # ---------------------------------------------------------------------------
-class FeatureEngineer(BaseEstimator, TransformerMixin):
-    """Adds domain ratios that the raw CSV does not contain.
-
-    Kept deliberately dependency-free so the fitted pipeline can be pickled
-    and loaded by the API without extra packages.
-    """
-
-    def __init__(self, ratios: tuple[str, ...] = ()):
-        self.ratios = tuple(ratios)
-
-    def fit(self, X, y=None):
-        return self
-
-    def transform(self, X):
-        X = X.copy()
-        if "spend_per_month" in self.ratios:
-            X["spend_per_month"] = X["Total Spend"] / X["Tenure"]
-        if "support_calls_per_month" in self.ratios:
-            X["support_calls_per_month"] = X["Support Calls"] / X["Tenure"]
-        if "delay_per_usage" in self.ratios:
-            X["delay_per_usage"] = X["Payment Delay"] / X["Usage Frequency"]
-        return X
 
 
 def make_estimator(model_id: str) -> Any:
@@ -109,7 +92,7 @@ def make_estimator(model_id: str) -> Any:
         return DecisionTreeClassifier(max_depth=5, min_samples_leaf=50, random_state=RANDOM_STATE)
     if model_id == "random_forest":
         return RandomForestClassifier(
-            n_estimators=80, min_samples_leaf=10, n_jobs=-1, random_state=RANDOM_STATE
+            n_estimators=80, min_samples_leaf=10, n_jobs=TRAIN_N_JOBS, random_state=RANDOM_STATE
         )
     if model_id == "hist_gb":
         return HistGradientBoostingClassifier(
@@ -127,7 +110,7 @@ def make_estimator(model_id: str) -> Any:
             colsample_bytree=0.8,
             tree_method="hist",
             eval_metric="logloss",
-            n_jobs=-1,
+            n_jobs=TRAIN_N_JOBS,
             random_state=RANDOM_STATE,
         )
     raise ValueError(f"Unknown model: {model_id!r}")
@@ -165,41 +148,8 @@ def build_pipeline(model_id: str, ratios: list[str] | tuple[str, ...], bin_numer
 
 
 # ---------------------------------------------------------------------------
-# Config handling
+# Config handling (shared pure-Python helpers live in config.py)
 # ---------------------------------------------------------------------------
-def normalize_config(config: dict) -> dict:
-    strategy = config.get("strategy", "clean_cohort")
-    model = config.get("model", "hist_gb")
-    if strategy not in STRATEGIES:
-        raise ValueError(f"Unknown strategy: {strategy!r}. Expected one of {STRATEGIES}.")
-    if model not in MODEL_IDS:
-        raise ValueError(f"Unknown model: {model!r}. Expected one of {MODEL_IDS}.")
-    requested = config.get("features") or []
-    ratios = [r for r in RATIO_IDS if r in set(requested)]
-    unknown = [r for r in requested if r not in RATIO_IDS]
-    if unknown:
-        raise ValueError(f"Unknown engineered feature(s): {unknown}. Expected a subset of {RATIO_IDS}.")
-    return {
-        "strategy": strategy,
-        "model": model,
-        "features": ratios,
-        "bin_numeric": bool(config.get("bin_numeric", False)),
-    }
-
-
-def config_key(cfg: dict) -> str:
-    readable = f"{cfg['strategy']}__{cfg['model']}__" + ("+".join(cfg["features"]) or "raw")
-    if cfg["bin_numeric"]:
-        readable += "__bins"
-    digest = json.dumps(cfg, sort_keys=True) + "|" + data_fingerprint()
-    if cfg["bin_numeric"]:
-        # Bump when the binning preprocessing changes so old cached fits are not reused.
-        digest += "|bins-dense-v1"
-    import hashlib
-
-    return f"{readable}__{hashlib.sha1(digest.encode()).hexdigest()[:8]}"
-
-
 _LOCKS: dict[str, threading.Lock] = {}
 _LOCKS_GUARD = threading.Lock()
 
@@ -364,7 +314,7 @@ def _compute_experiment(cfg: dict, key: str) -> dict:
 
     # Persist the fitted pipeline and measure artifact size.
     tmp_path = _model_path(key).with_suffix(".joblib.tmp")
-    joblib.dump(pipe, tmp_path, compress=0)
+    joblib.dump(pipe, tmp_path, compress=3)
     artifact_bytes = tmp_path.stat().st_size
     tmp_path.replace(_model_path(key))
 

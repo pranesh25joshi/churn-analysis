@@ -1,10 +1,11 @@
 """Churn Lab API — FastAPI backend.
 
-Every number the frontend displays is computed live from the two CSVs in
-``backend/data`` by the modules in ``backend/engine``.
+The hosted server is inference-only: every number the frontend displays is
+read from JSON/model artifacts precomputed offline by ``precompute.py`` under
+``backend/artifacts/precomputed``.
 
 Run from the ``backend`` directory:
-    uvicorn main:app --reload --port 8000
+    uvicorn main:app --host 127.0.0.1 --port 8000
 """
 from __future__ import annotations
 
@@ -18,7 +19,22 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from engine import analysis, data, meta, modeling
+_DATA_DIR = Path(__file__).resolve().parent / "data"
+_TRAIN_FILE = "customer_churn_dataset-training-master.csv"
+_TEST_FILE = "customer_churn_dataset-testing-master.csv"
+
+
+def _light_fingerprint() -> str:
+    """Stat the CSV files without importing pandas/sklearn or reading them."""
+    parts = []
+    for name in (_TRAIN_FILE, _TEST_FILE):
+        try:
+            st = (_DATA_DIR / name).stat()
+            parts.append(f"{name}:{st.st_size}:{st.st_mtime_ns}")
+        except OSError:
+            parts.append(f"{name}:missing")
+    return "|".join(parts)
+
 
 app = FastAPI(
     title="Churn Lab API",
@@ -90,17 +106,16 @@ class PredictRequest(BaseModel):
 def health():
     return {
         "status": "ok",
-        "data": {"train": data.TRAIN_PATH.name, "test": data.TEST_PATH.name},
-        "fingerprint": data.data_fingerprint(),
+        "data": {"train": _TRAIN_FILE, "test": _TEST_FILE},
+        "fingerprint": _light_fingerprint(),
     }
 
 
 @app.get("/api/meta")
 def get_meta():
-    ranges = {
-        strategy: data.feature_ranges(strategy)
-        for strategy in data.STRATEGIES
-    }
+    from engine import data, meta, precomputed
+
+    ranges = precomputed.meta()["ranges"]
     return {
         "app": {
             "name": "Churn Lab",
@@ -134,40 +149,61 @@ def get_meta():
 
 @app.get("/api/overview")
 def get_overview():
-    return analysis.overview()
+    from engine import precomputed
+
+    return precomputed.analysis("overview")
 
 
 @app.get("/api/eda")
 def get_eda():
-    return analysis.eda()
+    from engine import precomputed
+
+    return precomputed.analysis("eda")
 
 
 @app.get("/api/drift")
 def get_drift():
-    return analysis.drift()
+    from engine import precomputed
+
+    return precomputed.analysis("drift")
 
 
 # ---------------------------------------------------------------------------
-# Experiments & evaluation
+# Experiments & evaluation (read-only precomputed artifacts; no live training)
 # ---------------------------------------------------------------------------
 @app.post("/api/experiments/run")
 def run_experiment(cfg: ExperimentConfig):
+    from engine.config import config_key, normalize_config
+    from engine.precomputed import MissingArtifactError, experiment
+
     try:
-        return modeling.run_experiment(cfg.model_dump(), force=cfg.force)
+        key = config_key(normalize_config(cfg.model_dump()))
+        return experiment(key)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except MissingArtifactError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @app.post("/api/evaluate")
 def evaluate(cfg: ExperimentConfig):
+    from engine.config import config_key, normalize_config
+    from engine.precomputed import MissingArtifactError, evaluation
+
     try:
-        return modeling.evaluate(cfg.model_dump())
+        key = config_key(normalize_config(cfg.model_dump()))
+        return evaluation(key)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except MissingArtifactError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @app.post("/api/predict")
 def predict(req: PredictRequest):
+    from engine.inference import predict_customer
+    from engine.precomputed import MissingArtifactError
+
     customer = {
         "Age": req.age,
         "Gender": req.gender,
@@ -189,9 +225,11 @@ def predict(req: PredictRequest):
         **customer,
     }
     try:
-        return modeling.predict_customer(payload)
+        return predict_customer(payload)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except MissingArtifactError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 # ---------------------------------------------------------------------------
@@ -200,11 +238,12 @@ def predict(req: PredictRequest):
 # then hosted separately, e.g. on Vercel).
 # ---------------------------------------------------------------------------
 FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
-_SERVE_FRONTEND = os.getenv("SERVE_FRONTEND", "1").strip().lower() not in {
-    "0",
-    "false",
-    "no",
-    "off",
+# API-only by default; set SERVE_FRONTEND=1 only for a local single-service run.
+_SERVE_FRONTEND = os.getenv("SERVE_FRONTEND", "0").strip().lower() in {
+    "1",
+    "true",
+    "yes",
+    "on",
 }
 
 if _SERVE_FRONTEND and FRONTEND_DIST.exists():

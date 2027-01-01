@@ -2,13 +2,13 @@
 
 An interactive walkthrough of how an ML engineer thinks about churn detection, built from two raw CSV exports.
 
-Every number shown in the app — row counts, churn rates, drift diagnostics, cross-validation scores, holdout metrics, threshold costs and single-customer predictions — is computed live by the FastAPI backend from the two files in `backend/data/`. If a CSV changes, the cached results are invalidated and recomputed.
+Every number shown in the app - row counts, churn rates, drift diagnostics, cross-validation scores, holdout metrics, threshold costs and single-customer predictions - is served by the FastAPI backend. In production the API is inference-only and reads tracked JSON/joblib artifacts from `backend/artifacts/precomputed/`, generated offline from the two files in `backend/data/`. Regenerate that bundle with `backend/precompute.py` after changing the data or model settings.
 
 ## What is in the app
 
 Two pages share one design language and one API:
 
-- **Lab** (`/`) — headline findings, EDA, drift checks, and three live tests: a model race, a threshold/cost sweep, and a single-customer predictor with field-by-field contributions.
+- **Lab** (`/`) - headline findings, EDA, drift checks, and three interactive tests: a model race, a threshold/cost sweep, and a single-customer predictor with field-by-field contributions.
 - **Article** (`/article`) — first-person field notes telling the same story as a narrative.
 
 The backend exposes:
@@ -29,20 +29,25 @@ The backend exposes:
 ```
 backend/
   main.py               FastAPI app and request schemas
-  requirements.txt
+  requirements.txt      serving dependencies
+  requirements-train.txt  offline precompute extras
   train.py              original training script (untouched)
   traingpt.py           original GPT training script (untouched)
   engine/
+    config.py           config validation and deterministic artifact keys
     data.py             loading, cleaning, strategies, ranges, fingerprint
     analysis.py         overview, EDA, drift
-    modeling.py         pipelines, CV, evaluation, prediction
+    modeling.py         pipelines, CV, evaluation, offline prediction
+    inference.py        lightweight serving inference + FeatureEngineer
+    precomputed.py      read-only artifact loader (missing -> 404)
     meta.py             narrative scaffolding and column notes
     cache.py            disk cache keyed by config + fingerprint
   data/                 the two source CSVs
-  artifacts/            cache and model artifacts (ignored by git)
+  artifacts/            local cache/models (ignored) + tracked precomputed/ bundle
+  precompute.py         offline generator for artifacts/precomputed/
 frontend/
   src/                  React + Vite app (Lab and Article)
-  dist/                 built frontend (served locally unless SERVE_FRONTEND=0)
+  dist/                 built frontend (served only when SERVE_FRONTEND=1)
 ```
 
 ## Run locally
@@ -56,7 +61,21 @@ python -m venv venv
 .\venv\Scripts\uvicorn main:app --port 8000
 ```
 
-Then open <http://127.0.0.1:8000/> for the Lab and <http://127.0.0.1:8000/article> for the Article. The built frontend in `frontend/dist` is served by the same server.
+The API is available at <http://127.0.0.1:8000/api/health>. The server is
+API-only by default; to have FastAPI serve the built frontend from
+`frontend/dist` as a single service, set `SERVE_FRONTEND=1` before starting it
+(and open <http://127.0.0.1:8000/>).
+
+The hosted demo is inference-only: the API reads tracked JSON payloads and
+compressed model files from `backend/artifacts/precomputed/`, generated offline
+by `backend/precompute.py`. It never reads the CSVs or trains models at request
+time. To regenerate those artifacts after changing data or model settings:
+
+```powershell
+cd backend
+.\venv\Scripts\pip install -r requirements-train.txt
+.\venv\Scripts\python precompute.py
+```
 
 To work on the frontend with hot reload:
 
@@ -81,10 +100,11 @@ The repo includes a `render.yaml` blueprint:
 
 1. Push this repo to GitHub.
 2. In Render: **New → Blueprint**, connect the repository and apply.
-3. Render builds with `pip install -r requirements.txt` in `backend/` and starts `uvicorn main:app --host 0.0.0.0 --port $PORT`.
-4. The blueprint sets `SERVE_FRONTEND=0`, so the Render service is **API-only**: `/api/health` is the health check and `/` returns API info. If the service was created before that variable existed, add `SERVE_FRONTEND=0` manually under **Environment** in Render and redeploy. Host the UI on Vercel (below).
+3. Render builds with `pip install -r requirements.txt` in `backend/` and starts `uvicorn main:app --host 0.0.0.0 --port $PORT` (one worker, no reload).
+4. The server is **API-only by default** and `render.yaml` also sets `SERVE_FRONTEND=0`; `/api/health` is the health check and `/` returns API info. Host the UI on Vercel (below).
+5. `render.yaml` also sets single-thread/memory-friendly defaults: `WEB_CONCURRENCY=1`, `MALLOC_ARENA_MAX=2`, `OMP_NUM_THREADS=1`, `OPENBLAS_NUM_THREADS=1`, `MKL_NUM_THREADS=1`, `NUMEXPR_NUM_THREADS=1`.
 
-The free instance has 512 MB RAM. The 440k-row original-split runs may need more, so upgrade the instance if the logs show an out-of-memory kill. The filesystem is ephemeral, so the disk cache is rebuilt after each deploy or restart.
+The free instance has 512 MB RAM. Serving only reads precomputed artifacts, so no CSV parsing, EDA, or model training happens in production. Some experiment configurations not included in `backend/artifacts/precomputed/` return a clear error instead of training on the 512 MB instance; run `precompute.py` locally to add them. The filesystem is ephemeral, so the local `artifacts/cache` and `artifacts/models` directories are rebuildable after restart; `artifacts/precomputed` is committed.
 
 ## Frontend on Vercel
 
@@ -102,4 +122,4 @@ When `VITE_API_BASE_URL` is unset, the frontend calls same-origin `/api` (local 
 ## Notes
 
 - `backend/train.py` and `backend/traingpt.py` are kept as delivered and are not used by the app.
-- Cached artifacts under `backend/artifacts/` are regenerated automatically.
+- Local `backend/artifacts/cache/` and `backend/artifacts/models/` are rebuildable and gitignored; `backend/artifacts/precomputed/` is generated by `precompute.py` and committed.

@@ -11,8 +11,8 @@ import { cx } from './lib/format.js';
  * Scroll manager: owns scroll on route changes.
  *  - no hash  -> jump to the top of the new page
  *  - hash     -> align the target under the sticky header, and keep it pinned
- *                while lazily-loaded live numbers change page height (until
- *                the reader takes over with wheel / touch / keys / pointer).
+ *                while lazily-loaded results change page height (until the
+ *                reader takes over with wheel / touch / keys / pointer).
  * ------------------------------------------------------------------------- */
 /* editorial.css opts into smooth scrolling for in-page anchors; route-level
  * jumps and hash pinning must be instant. Prefer the explicit 'instant'
@@ -166,7 +166,7 @@ function Shell() {
     document.title =
       location.page === 'article'
         ? 'Field Notes · Churn Lab — what I tried on two churn CSVs'
-        : 'Churn Lab · Live churn tests & field notes';
+        : 'Churn Lab · Interactive churn tests & field notes';
   }, [location.page]);
 
   if (!meta) return <BootScreen error={metaError} onRetry={loadMeta} />;

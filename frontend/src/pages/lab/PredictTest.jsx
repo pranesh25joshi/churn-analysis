@@ -280,6 +280,7 @@ export default function PredictTest() {
         })
         .catch((err) => {
           if (reqId.current !== id) return;
+          setResult(null);
           setError(err.message);
           setPending(false);
         });
@@ -330,7 +331,7 @@ export default function PredictTest() {
         <div className="lab-test-kicker mono">
           <span>Test 03</span>
           <span className="lab-test-dot" aria-hidden="true" />
-          <span>Live predictor</span>
+          <span>Predictor</span>
         </div>
         <div className="lab-test-head-row">
           <div>
@@ -339,7 +340,8 @@ export default function PredictTest() {
             </h3>
             <p className="lab-test-lede">
               Every slider sends the raw fields to <code>/api/predict</code>, which engineers the ratios, scores the
-              row through the saved pipeline and reports how much each field moved risk versus a typical customer.
+              row through its precomputed saved pipeline and reports how much each field moved risk versus a typical
+              customer.
             </p>
           </div>
           <a className="lab-text-link" href="/article#ch-one-customer">
@@ -403,6 +405,7 @@ export default function PredictTest() {
                 key={key}
                 type="button"
                 className={cx('lab-preset-card', preset === key && 'is-active')}
+                aria-pressed={preset === key}
                 title={pr.blurb}
                 onClick={() => applyPreset(key)}
               >
@@ -448,6 +451,9 @@ export default function PredictTest() {
                     step={f.step}
                     value={clamp(val, lo, hi)}
                     aria-label={f.label}
+                    aria-valuetext={
+                      f.unit === '$' ? `$${clamp(val, lo, hi)}` : `${clamp(val, lo, hi)} ${f.unit}`
+                    }
                     onChange={(e) => setField(f.key, Number(e.target.value))}
                   />
                   <div className="lab-field-scale mono">
@@ -488,19 +494,24 @@ export default function PredictTest() {
         </div>
 
         <div className="lab-predict-side">
-          <div className={cx('lab-card lab-result', `is-${band.tone}`, pending && 'is-updating')}>
+          <div
+            className={cx('lab-card lab-result', `is-${band.tone}`, pending && 'is-updating')}
+            aria-busy={pending}
+          >
             <div className="lab-result-head">
               <div>
                 <div className="lab-card-kicker">
                   <Gauge size={14} aria-hidden="true" /> Predicted churn risk
                 </div>
-                <div className="lab-result-prob-line">
+                <div className="lab-result-prob-line" aria-live="polite" aria-atomic="true">
                   <span className={cx('lab-result-prob mono', `txt-${band.tone}`)}>
                     {result ? pct(result.probability, 1) : '—'}
                   </span>
-                  <span className={cx('lab-band', `is-${band.tone}`)}>{result ? band.label : 'scoring'}</span>
+                  <span className={cx('lab-band', `is-${band.tone}`)}>
+                    {result ? band.label : error ? 'unavailable' : 'scoring'}
+                  </span>
                   {pending ? (
-                    <span className="lab-result-pending mono">
+                    <span className="lab-result-pending mono" role="status">
                       <span className="lab-spinner" aria-hidden="true" /> updating
                     </span>
                   ) : null}
@@ -562,6 +573,7 @@ export default function PredictTest() {
                   max="0.99"
                   step="0.01"
                   value={threshold}
+                  aria-valuetext={`Flag at or above ${threshold.toFixed(2)}`}
                   onChange={(e) => setThreshold(PRED_SIG, Number(e.target.value))}
                 />
                 <b className="mono">{threshold.toFixed(2)}</b>
