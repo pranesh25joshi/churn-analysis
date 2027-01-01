@@ -1,27 +1,16 @@
 services:
   - type: web
-    name: churn-lab
+    name: churn-analysis
     runtime: python
     plan: free
+    region: singapore
+    branch: main
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
-    healthCheckPath: /api/health
     autoDeploy: true
     envVars:
       - key: CORS_ORIGINS
-        value: "*"
+        value: "https://churn-analysis-psi.vercel.app,https://churn-analysis-pranesh25joshis-projects.vercel.app"
       - key: SERVE_FRONTEND
         value: "0"
-      - key: WEB_CONCURRENCY
-        value: "1"
-      - key: MALLOC_ARENA_MAX
-        value: "2"
-      - key: OMP_NUM_THREADS
-        value: "1"
-      - key: OPENBLAS_NUM_THREADS
-        value: "1"
-      - key: MKL_NUM_THREADS
-        value: "1"
-      - key: NUMEXPR_NUM_THREADS
-        value: "1"
