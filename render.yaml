@@ -11,6 +11,6 @@ services:
     autoDeploy: true
     envVars:
       - key: CORS_ORIGINS
-        value: "https://churn-analysis-psi.vercel.app,https://churn-analysis-pranesh25joshis-projects.vercel.app"
+        value: "https://churn-analysis-psi.vercel.app,https://churn-analysis-pranesh25joshis-projects.vercel.app,https://churn.iampranesh.me"
       - key: SERVE_FRONTEND
         value: "0"
